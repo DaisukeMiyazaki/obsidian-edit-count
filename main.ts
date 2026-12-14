@@ -6,7 +6,13 @@ import {
 	TFile,
 	MarkdownView,
 	debounce,
+	Notice,
 } from "obsidian";
+
+// Node size for Extended Graph: 100 at 0 edits, grows with sqrt so heavy notes don't dominate
+function computeGraphSize(editCount: number): number {
+	return Math.round(100 + 20 * Math.sqrt(editCount));
+}
 
 interface EditCountSettings {
 	charThreshold: number;
@@ -32,6 +38,12 @@ export default class EditCountPlugin extends Plugin {
 	async onload() {
 		await this.loadSettings();
 		this.addSettingTab(new EditCountSettingTab(this.app, this));
+
+		this.addCommand({
+			id: "backfill-graph-size",
+			name: "Backfill graph_size from edit_count",
+			callback: () => this.backfillGraphSize(),
+		});
 
 		// Start tracking the currently active file
 		this.app.workspace.onLayoutReady(() => {
@@ -161,7 +173,24 @@ export default class EditCountPlugin extends Plugin {
 			const current =
 				typeof fm.edit_count === "number" ? fm.edit_count : 0;
 			fm.edit_count = current + 1;
+			fm.graph_size = computeGraphSize(fm.edit_count);
 		});
+	}
+
+	// Write graph_size to every note that already has edit_count
+	private async backfillGraphSize() {
+		let updated = 0;
+		for (const file of this.app.vault.getMarkdownFiles()) {
+			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+			if (typeof fm?.edit_count !== "number") continue;
+			const size = computeGraphSize(fm.edit_count);
+			if (fm.graph_size === size) continue;
+			await this.app.fileManager.processFrontMatter(file, (f) => {
+				f.graph_size = size;
+			});
+			updated++;
+		}
+		new Notice(`wrote graph_size property to ${updated} notes`);
 	}
 
 	// --- Settings ---

@@ -56,14 +56,35 @@ Settings → Community plugins → Edit Count → 歯車アイコン
 2. **Extended Graph の設定を開く**
    - Settings → Extended Graph
 
-3. **ノードサイズに `edit_count` をマッピング**
+3. **ノードサイズに `graph_size` をマッピング**
    - Extended Graph の設定パネルで **Nodes** セクションを開く
-   - **Size** の設定で、ノードサイズの計算に使うプロパティとして `edit_count` を指定する
-   - 統計関数（例: linear, logarithmic）を選択してスケーリングを調整する
+   - **Size** の設定で、ノードサイズの計算に使うプロパティとして `graph_size` を指定する
+   - サイズの計算式はこのプラグイン側で済ませているので、Extended Graph 側では数値をそのまま使う
 
-4. **グラフビューを開く**
+4. **既存ノートに `graph_size` を一括で書き込む（初回のみ）**
+   - コマンドパレット → "Edit Count: Backfill graph_size from edit_count"
+   - 実行しない場合、既存ノートは次に編集されて `edit_count` が増えた時点で `graph_size` が付く。それまでは最小サイズ扱い
+
+5. **グラフビューを開く**
    - コマンドパレット → "Extended Graph: Open" または左サイドバーのグラフアイコン
    - `edit_count` が高いノートほどノードが大きく表示される
+
+### `graph_size` の計算
+
+`edit_count` を増やすとき、プラグインが同時に次の式で `graph_size` を計算して frontmatter に書く。
+
+```
+graph_size = round(100 + 20 * sqrt(edit_count))
+```
+
+平方根を使うので、編集回数が極端に多いノートだけが巨大になることはない（例: 0回→100、10回→163、100回→300）。
+
+```yaml
+---
+edit_count: 10
+graph_size: 163
+---
+```
 
 ### Bases で編集回数ランキングを表示する（プラグイン不要）
 

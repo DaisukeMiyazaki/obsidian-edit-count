@@ -28,6 +28,9 @@ __export(main_exports, {
 });
 module.exports = __toCommonJS(main_exports);
 var import_obsidian = require("obsidian");
+function computeGraphSize(editCount) {
+  return Math.round(100 + 20 * Math.sqrt(editCount));
+}
 var DEFAULT_SETTINGS = {
   charThreshold: 50,
   timeoutSeconds: 180
@@ -46,6 +49,11 @@ var EditCountPlugin = class extends import_obsidian.Plugin {
   async onload() {
     await this.loadSettings();
     this.addSettingTab(new EditCountSettingTab(this.app, this));
+    this.addCommand({
+      id: "backfill-graph-size",
+      name: "Backfill graph_size from edit_count",
+      callback: () => this.backfillGraphSize()
+    });
     this.app.workspace.onLayoutReady(() => {
       this.startTrackingActiveFile();
     });
@@ -140,7 +148,26 @@ var EditCountPlugin = class extends import_obsidian.Plugin {
     this.app.fileManager.processFrontMatter(file, (fm) => {
       const current = typeof fm.edit_count === "number" ? fm.edit_count : 0;
       fm.edit_count = current + 1;
+      fm.graph_size = computeGraphSize(fm.edit_count);
     });
+  }
+  // Write graph_size to every note that already has edit_count
+  async backfillGraphSize() {
+    var _a;
+    let updated = 0;
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      const fm = (_a = this.app.metadataCache.getFileCache(file)) == null ? void 0 : _a.frontmatter;
+      if (typeof (fm == null ? void 0 : fm.edit_count) !== "number")
+        continue;
+      const size = computeGraphSize(fm.edit_count);
+      if (fm.graph_size === size)
+        continue;
+      await this.app.fileManager.processFrontMatter(file, (f) => {
+        f.graph_size = size;
+      });
+      updated++;
+    }
+    new import_obsidian.Notice(`wrote graph_size property to ${updated} notes`);
   }
   // --- Settings ---
   async loadSettings() {
